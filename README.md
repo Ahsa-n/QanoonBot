@@ -1,5 +1,7 @@
 # QanoonBot
 
+**Live: https://qanoonbot.pages.dev**
+
 Ask questions about Pakistani law in English or Urdu and get answers that quote their sources.
 You can also upload your own PDF, such as a contract, an offer letter or a tenancy agreement, and ask questions about it.
 
@@ -32,6 +34,7 @@ streamed, cites them as [1] [2], in the language of the question
 | LLMs | Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (query rewriting, answers), `@cf/meta/llama-3.1-8b-instruct-fast` (section picker) |
 | API + chat page | One Cloudflare Worker |
 | PDF upload | Text read in the browser with pdf.js, embedded with bge-m3 and kept in Workers KV for that visitor only; searched in the Worker by cosine similarity; deleted by KV after 24 hours |
+| Address | Cloudflare Pages project `qanoonbot` (`pages/_worker.js`) forwards every request to the Worker through a service binding |
 | Web page | `web/`, served by the same Worker; mobile-first, English and Urdu (Nastaliq, right to left) |
 
 ## Documents (version 1)
@@ -91,7 +94,7 @@ query with the LLM, then searches with both the rewritten query and the original
 
 ## The app
 
-Live at **https://qanoonbot.ahsan-28122004.workers.dev**. It works on phones and can be added to the home screen.
+Live at **https://qanoonbot.pages.dev**. It works on phones and can be added to the home screen.
 
 - Each answer is laid out like a statute book: the section a paragraph relies on sits in the margin
   (for example *s. 379, Penal Code*), and tapping it opens the exact law text with a link to Pakistan Code.
