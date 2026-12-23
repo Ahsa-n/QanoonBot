@@ -72,30 +72,46 @@ def windows(words):
         yield words[i: i + MAX_WORDS]
 
 
+PART_SIZE = 100
+
+
+def write_parts(rows, folder: Path):
+    # small files so the indexing worker can fetch and embed one part per run
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("part-*.jsonl"):
+        old.unlink()
+    n = 0
+    for n, i in enumerate(range(0, len(rows), PART_SIZE)):
+        with (folder / f"part-{n:02d}.jsonl").open("w", encoding="utf-8") as f:
+            for r in rows[i: i + PART_SIZE]:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    (folder / "manifest.json").write_text(json.dumps({"parts": n + 1, "chunks": len(rows)}) + "\n")
+
+
 def main(src: Path, out: Path):
     laws = pd.read_parquet(src)
     rows, report = [], []
-    for title, (short, unit) in ACTS.items():
+    for title, (code, short, unit) in ACTS.items():
         law = laws[laws.title == title]
         if law.empty:
             sys.exit(f"missing in dataset: {title}")
         law = law.iloc[0]
         secs = list(sections(law.text))
         report.append((short, len(secs), int(law.article_count)))
-        slug = re.sub(r"[^a-z0-9]+", "-", short.lower()).strip("-")
         for num, sec_title, body in secs:
             words = body.split()
             if len(words) < 6:
                 continue
             for part, w in enumerate(windows(words)):
                 rows.append(dict(
-                    id=f"{slug}:{num}:{part}", act=short, unit=unit, section=num, title=sec_title,
+                    id=f"{code}:{num}:{part}", act=short, unit=unit, section=num, title=sec_title,
                     text=" ".join(w), source_url=law.source_url,
                 ))
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    write_parts(rows, out.parent / "parts")
     for short, found, listed in report:
         print(f"{short[:60]:60} sections found {found:4} (dataset lists {listed})")
     print(f"{len(rows)} chunks -> {out}")

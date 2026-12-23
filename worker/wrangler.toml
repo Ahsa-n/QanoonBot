@@ -1,0 +1,17 @@
+name = "qanoonbot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VEC"
+index_name = "qanoonbot"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "3fb14e94c4ed4ceaa237253daee393a4"
+
+[triggers]
+crons = ["* * * * *"]
