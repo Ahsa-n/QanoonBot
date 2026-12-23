@@ -2,7 +2,7 @@
 
 const LLM = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const EMBED = "@cf/baai/bge-m3";
-const WEB = "https://raw.githubusercontent.com/Ahsa-n/QanoonBot/main/web/";
+const WEB = "https://raw.githubusercontent.com/Ahsa-n/QanoonBot/";
 const TOP_K = 6;
 const MAX_DOCS = 3;
 const MAX_UPLOAD_CHUNKS = 150;
@@ -14,6 +14,7 @@ const FILES = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/icon.svg": ["icon.svg", "image/svg+xml"],
   "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json"],
+  "/sample-tenancy-agreement.pdf": ["sample-tenancy-agreement.pdf", "application/pdf"],
 };
 
 const REWRITE = `You turn a question about Pakistani law into a search query for a database of English statutes.
@@ -184,12 +185,14 @@ async function cleanUploads(env) {
 
 async function serveFile(request, env, ctx, path) {
   if (env.ASSETS) return env.ASSETS.fetch(request);
+  // the page is served from the repo at the commit named by WEB_REF, so a release is one setting change
   const [file, type] = FILES[path];
+  const ref = env.WEB_REF || "main";
   const cache = caches.default;
-  const key = new Request(new URL(path, request.url).toString());
+  const key = new Request(new URL(`${path}?ref=${ref}`, request.url).toString());
   let res = await cache.match(key);
   if (!res) {
-    const upstream = await fetch(WEB + file, { cf: { cacheTtl: 300 } });
+    const upstream = await fetch(`${WEB}${ref}/web/${file}`, { cf: { cacheTtl: 300 } });
     if (!upstream.ok) return new Response("Not found", { status: 404 });
     res = new Response(upstream.body, { headers: { "content-type": type, "cache-control": "public, max-age=300" } });
     ctx.waitUntil(cache.put(key, res.clone()));

@@ -1,6 +1,7 @@
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
 const MAX_PAGES = 50;
 const MAX_MB = 15;
+const SAMPLE = "sample-tenancy-agreement.pdf";
 
 // short names for the margin notes
 const SHORT = {
@@ -49,17 +50,20 @@ function sourceTitle(s) {
 // --- rendering an answer -------------------------------------------------
 
 function inline(text, turnId) {
-  return esc(text)
+  return esc(text.replace(/\s*\[\s*\]/g, "").replace(/\s+(?=\[\d{1,2}\])/g, ""))
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\[(\d{1,2})\]/g, (_, n) => `<button type="button" class="cite" data-turn="${turnId}" data-n="${n}" aria-label="Source ${n}">${n}</button>`);
 }
 
 function renderAnswer(el, text, sources, turnId, streaming) {
   const blocks = text.trim().split(/\n\s*\n/).filter(Boolean);
+  let previous = [];
   el.innerHTML = blocks.map((block, i) => {
     const cited = [...new Set([...block.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))]
       .filter((n) => sources[n - 1]);
-    const notes = cited.map((n) => {
+    const fresh = cited.filter((n) => !previous.includes(n));
+    previous = cited;
+    const notes = fresh.map((n) => {
       const l = label(sources[n - 1]);
       return `<button type="button" data-turn="${turnId}" data-n="${n}"><b>${esc(l.top)}</b>${esc(l.bottom)}</button>`;
     }).join("");
@@ -84,8 +88,12 @@ function renderSources(el, text, sources, turnId) {
   el.innerHTML = `<h2>${cited.length ? "Sources" : "Related sections"}</h2>` + shown.map((n) => {
     const s = sources[n - 1];
     const link = s.kind === "law" && s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Read the full law on Pakistan Code</a>` : "";
-    return `<details class="src" id="src-${turnId}-${n}"><summary><span class="n">${n}</span><span class="t">${sourceTitle(s)}</span></summary><div class="law" dir="auto">${esc(s.text)}</div>${link}</details>`;
+    return `<details class="src" id="src-${turnId}-${n}"><summary><span class="n">${n}</span><span class="t">${sourceTitle(s)}</span></summary><div class="law" dir="auto">${esc(lawText(s.text))}</div>${link}</details>`;
   }).join("");
+}
+
+function lawText(t) {
+  return t.replace(/([.;:⸺—-])\s*(\((?:\d+[A-Z]?|[a-z]{1,4})\))\s/g, "$1\n$2 ");
 }
 
 function openSource(turnId, n) {
@@ -287,10 +295,20 @@ async function readPdf(file) {
   return { pages, total: pdf.numPages, chunks };
 }
 
-$("#pdf").addEventListener("change", async (e) => {
+$("#pdf").addEventListener("change", (e) => {
   const file = e.target.files[0];
   e.target.value = "";
-  if (!file) return;
+  if (file) addPdf(file);
+});
+
+$("#sample").addEventListener("click", async (e) => {
+  e.preventDefault();
+  if (docs.some((d) => d.name === SAMPLE)) return input.focus();
+  const res = await fetch(`/${SAMPLE}`);
+  addPdf(new File([await res.blob()], SAMPLE, { type: "application/pdf" }), "What is the notice period for leaving the house?");
+});
+
+async function addPdf(file, suggestion) {
   if (docs.length >= 3) { fileChip(file.name, "Remove a PDF first (3 at most)", "failed"); return; }
   const chip = fileChip(file.name, "Reading", "busy");
   const fail = (msg) => {
@@ -318,11 +336,12 @@ $("#pdf").addEventListener("change", async (e) => {
     addDocChip(d);
     setScope("both");
     input.placeholder = "Ask about your PDF or the law";
+    if (suggestion && !input.value) { input.value = suggestion; grow(); updateSend(); }
     input.focus();
   } catch {
     fail("Could not read this PDF");
   }
-});
+}
 
 // uploads from earlier in the day
 fetch(`/api/uploads?session=${session}`).then((r) => r.json()).then((out) => {
