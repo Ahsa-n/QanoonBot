@@ -22,7 +22,7 @@ The question may be in English, Urdu, or Urdu written in Latin letters.
 Reply with only the query: 5 to 15 English words, using the terms a statute would use. No other text.`;
 
 const ANSWER = `You are QanoonBot. You explain Pakistani law to ordinary people in plain, simple words.
-Answer only from the numbered sources you are given. Some sources may be the user's own document: when the question is about that document (their agreement, contract or letter), answer from it first, then add what the law says if a law source is relevant. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3].
+Answer only from the numbered sources you are given. Some sources may be the user's own document: when the question is about that document (their agreement, contract or letter), answer from it first, then add what the law says if a law source is relevant. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3]. Use square brackets only for these source numbers; write section and article numbers as plain words, like section 7 or Article 25A.
 If the sources do not answer the question, say clearly that you could not find this in the laws QanoonBot covers, and say what kind of law or office usually deals with it. Do not guess and do not use outside knowledge.
 State punishments, amounts, time limits and conditions exactly as the source gives them.
 Write in the same language and script as the question: English for English, Urdu script for Urdu, Roman Urdu for Roman Urdu.
@@ -81,8 +81,11 @@ async function ask(request, env, ctx) {
     for (const m of results.flatMap((r) => r.matches)) if (!best.has(m.id) || best.get(m.id).score < m.score) best.set(m.id, m);
   }
   const laws = [...best.values()].sort((a, b) => b.score - a.score);
-  const own = scope !== "laws" && session ? await searchDocs(env, session, data, TOP_K) : [];
-  // with both, the PDF gets the first three places and the laws fill the rest
+  let own = scope !== "laws" && session ? await searchDocs(env, session, data, TOP_K) : [];
+  // with both, PDF passages count only when they match about as well as the best law sections,
+  // so a question about the law is not answered from an unrelated PDF
+  if (scope === "both") own = own.filter((h) => h.score >= Math.max(0.45, (laws[0]?.score || 0) - 0.08));
+  // then the PDF gets the first three places and the laws fill the rest
   const picked = scope === "both" && own.length ? [...own.slice(0, 3), ...laws.slice(0, TOP_K - Math.min(3, own.length))] : [...own, ...laws];
   const sources = picked.slice(0, TOP_K).map(toSource);
 

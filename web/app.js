@@ -64,7 +64,7 @@ function inline(text, turnId, nums) {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\[(\d{1,2})\]/g, (all, n) => {
       const shown = nums.get(Number(n));
-      return shown ? `<button type="button" class="cite" data-turn="${turnId}" data-n="${shown}" aria-label="Source ${shown}">${shown}</button>` : "";
+      return shown ? `<button type="button" class="cite" data-turn="${turnId}" data-n="${shown}" aria-label="Source ${shown}">${shown}</button>` : ` ${n}`;
     });
 }
 
