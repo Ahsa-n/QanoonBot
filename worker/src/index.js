@@ -62,6 +62,15 @@ function sourceBlock(s, i) {
   return `${head}:\n${s.text}`;
 }
 
+// the model is told the answer language outright, so an earlier turn in another language does not carry over
+const ROMAN_URDU = /\b(kya|kia|hai|hain|ki|ka|ke|ko|se|mein|nahi|nahin|aur|karna|karein|kaise|kese|kab|kahan|agar|koi|mujhe|mera|meri|saza|qanoon|tareeqa|zaroori|chahiye)\b/gi;
+function answerLanguage(q) {
+  const letters = q.replace(/[\s\d\p{P}]/gu, "");
+  if (letters && (q.match(/[\u0600-\u06FF]/g) || []).length / letters.length > 0.3) return "Answer in Urdu, in Urdu script.";
+  if ((q.match(ROMAN_URDU) || []).length >= 2) return "Answer in Roman Urdu (Urdu written in English letters).";
+  return "Answer in English.";
+}
+
 async function pickSections(env, question, search, candidates) {
   const list = candidates.map((m, i) => `${i + 1}. ${m.metadata.act}, ${m.metadata.unit.toLowerCase()} ${m.metadata.section}: ${m.metadata.title}`).join("\n");
   try {
@@ -70,9 +79,10 @@ async function pickSections(env, question, search, candidates) {
       max_tokens: 30, temperature: 0,
     });
     const nums = String(r.response || "").match(/\d+/g) || [];
-    // "0" alone means none of the sections answer the question: send the model no law sources
-    if (nums.length && nums.every((n) => n === "0")) return [];
     const chosen = [...new Set(nums.map(Number).filter((n) => n >= 1 && n <= candidates.length))].map((n) => candidates[n - 1]);
+    // no section number ("0", or words like "none") means none of them answer the question:
+    // send the model no law sources (on the test set: 8 of 8 out-of-scope, 0 of 62 in-scope)
+    if (!chosen.length) return [];
     return [...chosen, ...candidates.filter((m) => !chosen.includes(m))];
   } catch {
     return candidates; // if the picker fails, fall back to the search order
@@ -133,7 +143,7 @@ async function ask(request, env, ctx) {
   const messages = [{ role: "system", content: ANSWER }];
   for (const h of history) messages.push({ role: "user", content: h.q }, { role: "assistant", content: h.a });
   const sourceText = sources.length ? sources.map(sourceBlock).join("\n\n") : "None. No section of the covered laws matches this question.";
-  messages.push({ role: "user", content: `Sources:\n\n${sourceText}\n\nQuestion: ${question}` });
+  messages.push({ role: "user", content: `Sources:\n\n${sourceText}\n\nQuestion: ${question}\n\n${answerLanguage(question)}` });
   const stream = await env.AI.run(LLM, { messages, stream: true, max_tokens: 700, temperature: 0.2 });
 
   const { readable, writable } = new TransformStream();
