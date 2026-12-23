@@ -13,21 +13,23 @@ It is a retrieval-augmented generation (RAG) app that runs entirely on Cloudflar
 question (English, Urdu or Roman Urdu)
    │
    ├─► Llama 3.3 70B rewrites it as a short English legal search query
-   │
+   │   (meanwhile the original question is already being searched)
    ▼
-embed query + original with bge-m3  ──►  Vectorize: top law sections
-                                    ──►  KV: top chunks of your PDF (if added)
-   │                                           │
-   └──────────────►  Llama 3.3 70B  ◄──────────┘
-                     answers only from those sources, streamed,
-                     cites them as [1] [2], says "not found" otherwise
+bge-m3 embeddings ──► Vectorize: 20 nearest chunks for the question + 20 for the rewrite
+   │                  → best chunk of each section → 15 candidate sections
+   ▼
+Llama 3.1 8B reads the 15 section titles and picks the ones that answer the question
+   │  (none picked → no sources, so the answer says it is not covered)
+   ▼
+Llama 3.3 70B answers only from the picked sections (+ your PDF, if added),
+streamed, cites them as [1] [2], in the language of the question
 ```
 
 | Part | Tool |
 |---|---|
 | Embeddings | Workers AI `@cf/baai/bge-m3` (1024-dim, English + Urdu) |
 | Vector store | Cloudflare Vectorize (cosine) |
-| LLM | Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (query rewriting and answers) |
+| LLMs | Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (query rewriting, answers), `@cf/meta/llama-3.1-8b-instruct-fast` (section picker) |
 | API + chat page | One Cloudflare Worker |
 | PDF upload | Text read in the browser with pdf.js, embedded with bge-m3 and kept in Workers KV for that visitor only; searched in the Worker by cosine similarity; deleted by KV after 24 hours |
 | Web page | `web/`, served by the same Worker; mobile-first, English and Urdu (Nastaliq, right to left) |
@@ -84,7 +86,8 @@ First retrieval checks (top result):
 | Kya shohar bina batae doosri shaadi kar sakta hai? (Roman Urdu: second marriage without telling) | misses (Penal Code hurt sections) |
 
 Roman Urdu is the weak spot, so the API first rewrites each question into a short English search
-query with the LLM, then searches with both the rewritten query and the original question.
+query with the LLM, then searches with both the rewritten query and the original question
+(see Evaluation below for how this and the section picker were measured).
 
 ## The app
 
@@ -103,19 +106,55 @@ Live at **https://qanoonbot.ahsan-28122004.workers.dev**. It works on phones and
 | `DELETE /api/upload` | remove a PDF |
 | `GET /api/uploads` | list a visitor's PDFs |
 
-## Results
+## Evaluation
 
-To be filled in after step 4.
+`eval/questions.jsonl` holds 67 test questions: 44 English, 10 Roman Urdu and 8 Urdu questions with the
+section(s) that answer them, and 5 questions the laws do not cover. Retrieval is scored on the 62 answerable
+questions by where the first correct section lands among the six sections given to the model.
 
-| Metric | Score |
-|---|---|
-| Hit rate @5 | - |
-| MRR | - |
-| Faithfulness | - |
-| Correct refusals | - |
+### Retrieval
+
+| Setup | Right section 1st | In top 3 | In the 6 given to the model | MRR |
+|---|---|---|---|---|
+| First version | 58% | 77% | 89% | 0.69 |
+| Better section splitting (Penal Code 500, 363, Contract Act 15 were being merged into earlier sections) | 61% | 81% | 92% | 0.72 |
+| + cross-encoder reranker (`bge-reranker-base`), tried and dropped | 44–45% | 63–71% | 76–81% | 0.55–0.59 |
+| + keyword (BM25) fusion with vector search, best of 10 variants, tried and dropped | 61% | 74% | 87% | 0.70 |
+| **+ 8B model picks sections from the top 15 titles (shipped)** | **84%** | **95%** | **97%** | **0.90** |
+
+Final setup by language:
+
+| Language | Questions | Right section 1st | In the 6 given to the model |
+|---|---|---|---|
+| English | 44 | 89% | 98% |
+| Roman Urdu | 10 | 80% | 100% |
+| Urdu | 8 | 62% | 88% |
+
+`eval/retrieval.js` has the scoring code and `eval/results_final.json` the per-question ranks.
+
+### Answers
+
+17 questions were run end to end and every answer was read against its sources:
+
+- 12 of 14 answerable questions were answered correctly from the right section, with punishments, time limits
+  and amounts as the law states them. One Roman Urdu answer added an unsupported opening line; one Urdu question
+  (ہتک عزت, defamation) was rewritten as "contempt of court" and answered about the wrong offence.
+- Out-of-scope questions: the section picker returned no section for 8 of 8 (company registration, income tax,
+  passports, DHA plot transfer, driving licence, electricity bills, the capital of France), and none of the 62
+  answerable questions was wrongly refused. The answers say the topic is not covered and name the office that
+  deals with it.
+- The answer language follows the question (English, Roman Urdu or Urdu script), even after a turn in another
+  language; the language check is right for all 67 test questions.
+
+### Speed
+
+Measured in the live app (`?debug` shows the timings under each answer): the rewrite takes about 0.4 s, search
+0.9 s, the section picker about 0.15 s, and the first word of the answer appears after about **1.8 s**. The full
+answer streams in 3 to 6 s.
 
 ## Limits
 
+- Urdu questions are the weakest (62% right section first), mostly when the rewrite mistranslates a legal term.
 - Laws change. The texts are as published on the official sites when collected.
 - Scanned PDFs (images of pages) are not supported yet.
 - Uploads are capped at about 50 pages.
