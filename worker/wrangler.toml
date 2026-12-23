@@ -18,7 +18,3 @@ id = "3fb14e94c4ed4ceaa237253daee393a4"
 [vars]
 # commit of the web/ folder to serve; leave as "main" when deploying with [assets] instead
 WEB_REF = "main"
-
-[triggers]
-# hourly clean-up of uploaded PDFs older than 24 hours
-crons = ["17 * * * *"]

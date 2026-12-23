@@ -22,7 +22,7 @@ The question may be in English, Urdu, or Urdu written in Latin letters.
 Reply with only the query: 5 to 15 English words, using the terms a statute would use. No other text.`;
 
 const ANSWER = `You are QanoonBot. You explain Pakistani law to ordinary people in plain, simple words.
-Answer only from the numbered sources you are given. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3].
+Answer only from the numbered sources you are given. Some sources may be the user's own document: when the question is about that document (their agreement, contract or letter), answer from it first, then add what the law says if a law source is relevant. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3].
 If the sources do not answer the question, say clearly that you could not find this in the laws QanoonBot covers, and say what kind of law or office usually deals with it. Do not guess and do not use outside knowledge.
 State punishments, amounts, time limits and conditions exactly as the source gives them.
 Write in the same language and script as the question: English for English, Urdu script for Urdu, Roman Urdu for Roman Urdu.
@@ -75,16 +75,16 @@ async function ask(request, env, ctx) {
 
   // 2. search with both the rewritten query and the original question, keep the best matches
   const { data } = await env.AI.run(EMBED, { text: [search, question] });
-  const lookups = [];
-  for (const vector of data) {
-    if (scope !== "doc") lookups.push(env.VEC.query(vector, { topK: TOP_K, returnMetadata: "all", filter: { kind: "law" } }));
-    if (scope !== "laws" && session) lookups.push(env.VEC.query(vector, { topK: TOP_K, returnMetadata: "all", namespace: `u-${session}` }));
-  }
   const best = new Map();
-  for (const res of await Promise.all(lookups)) {
-    for (const m of res.matches) if (!best.has(m.id) || best.get(m.id).score < m.score) best.set(m.id, m);
+  if (scope !== "doc") {
+    const results = await Promise.all(data.map((v) => env.VEC.query(v, { topK: TOP_K, returnMetadata: "all", filter: { kind: "law" } })));
+    for (const m of results.flatMap((r) => r.matches)) if (!best.has(m.id) || best.get(m.id).score < m.score) best.set(m.id, m);
   }
-  const sources = [...best.values()].sort((a, b) => b.score - a.score).slice(0, TOP_K).map(toSource);
+  const laws = [...best.values()].sort((a, b) => b.score - a.score);
+  const own = scope !== "laws" && session ? await searchDocs(env, session, data, TOP_K) : [];
+  // with both, the PDF gets the first three places and the laws fill the rest
+  const picked = scope === "both" && own.length ? [...own.slice(0, 3), ...laws.slice(0, TOP_K - Math.min(3, own.length))] : [...own, ...laws];
+  const sources = picked.slice(0, TOP_K).map(toSource);
 
   // 3. answer from the sources, streamed
   const messages = [{ role: "system", content: ANSWER }];
@@ -113,14 +113,50 @@ async function ask(request, env, ctx) {
   return new Response(readable, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
 }
 
-async function readState(env, session) {
-  return JSON.parse((await env.STATE.get(`up:${session}`)) || '{"docs":[]}');
+// Uploaded PDFs live in KV, not Vectorize: new Vectorize writes take minutes to become searchable,
+// while a PDF must be searchable the moment it is added. A PDF has at most 150 chunks, so comparing
+// the question with each of them in the Worker is cheap. KV deletes every upload after 24 hours.
+const TTL = UPLOAD_HOURS * 3600;
+
+async function readDocs(env, session) {
+  return JSON.parse((await env.STATE.get(`up:${session}`)) || "[]")
+    .filter((d) => Date.now() - d.created < TTL * 1000);
 }
 
-async function writeState(env, session, state) {
-  if (!state.docs.length) return env.STATE.delete(`up:${session}`);
-  state.created ||= Date.now();
-  await env.STATE.put(`up:${session}`, JSON.stringify(state), { metadata: { created: state.created }, expirationTtl: 3 * 86400 });
+function packVectors(vectors) {
+  const bytes = new Uint8Array(new Float32Array(vectors.flat()).buffer);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function unpackVectors(b64, dim) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const all = new Float32Array(bytes.buffer);
+  const out = [];
+  for (let i = 0; i < all.length; i += dim) out.push(all.subarray(i, i + dim));
+  return out;
+}
+
+function cosine(a, b) {
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  return dot / (Math.sqrt(na * nb) || 1);
+}
+
+async function searchDocs(env, session, queryVectors, k) {
+  const hits = [];
+  for (const d of await readDocs(env, session)) {
+    const stored = await env.STATE.get(`doc:${session}:${d.doc}`, "json");
+    if (!stored) continue;
+    unpackVectors(stored.vec, stored.dim).forEach((v, i) => {
+      const score = Math.max(...queryVectors.map((q) => cosine(q, v)));
+      hits.push({ id: `${d.doc}:${i}`, score, metadata: { kind: "upload", name: stored.name, ...stored.chunks[i] } });
+    });
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, k);
 }
 
 async function upload(request, env) {
@@ -128,59 +164,43 @@ async function upload(request, env) {
   const session = validSession(body.session);
   if (!session) return json({ error: "Reload the page and try again." }, 400);
   const name = String(body.name || "document.pdf").slice(0, 80);
+  const pages = Number(body.pages) || null;
   const chunks = (Array.isArray(body.chunks) ? body.chunks : []).slice(0, MAX_UPLOAD_CHUNKS)
     .map((c) => ({ text: String(c.text || "").slice(0, 3000), page: Number(c.page) || 1 }))
     .filter((c) => c.text.trim().split(/\s+/).length >= 5);
   if (!chunks.length) return json({ error: "This PDF has no text that can be read. Scanned PDFs are not supported yet." }, 422);
 
-  const state = await readState(env, session);
-  if (state.docs.length >= MAX_DOCS) return json({ error: `You can add up to ${MAX_DOCS} PDFs. Remove one first.` }, 409);
+  const docs = await readDocs(env, session);
+  if (docs.length >= MAX_DOCS) return json({ error: `You can add up to ${MAX_DOCS} PDFs. Remove one first.` }, 409);
 
-  const doc = randomId(6);
-  const ids = chunks.map((_, i) => `${session}:${doc}:${i}`);
+  const vectors = [];
   for (let i = 0; i < chunks.length; i += 50) {
-    const batch = chunks.slice(i, i + 50);
-    const { data } = await env.AI.run(EMBED, { text: batch.map((c) => `${name}, page ${c.page}\n${c.text}`) });
-    await env.VEC.upsert(batch.map((c, j) => ({
-      id: ids[i + j], namespace: `u-${session}`, values: data[j],
-      metadata: { kind: "upload", doc, name, page: c.page, text: c.text },
-    })));
+    const { data } = await env.AI.run(EMBED, { text: chunks.slice(i, i + 50).map((c) => `${name}, page ${c.page}\n${c.text}`) });
+    vectors.push(...data);
   }
-  state.docs.push({ doc, name, pages: Number(body.pages) || null, ids });
-  await writeState(env, session, state);
-  return json({ doc, name, pages: Number(body.pages) || null, chunks: ids.length, expiresInHours: UPLOAD_HOURS });
+  const doc = randomId(6);
+  await env.STATE.put(`doc:${session}:${doc}`, JSON.stringify({ name, chunks, dim: vectors[0].length, vec: packVectors(vectors) }), { expirationTtl: TTL });
+  docs.push({ doc, name, pages, created: Date.now() });
+  await env.STATE.put(`up:${session}`, JSON.stringify(docs), { expirationTtl: TTL });
+  return json({ doc, name, pages, chunks: chunks.length, expiresInHours: UPLOAD_HOURS });
 }
 
 async function removeUpload(request, env) {
   const body = await request.json().catch(() => ({}));
   const session = validSession(body.session);
   if (!session) return json({ error: "Reload the page and try again." }, 400);
-  const state = await readState(env, session);
-  const doc = state.docs.find((d) => d.doc === body.doc);
-  if (doc) await env.VEC.deleteByIds(doc.ids);
-  state.docs = state.docs.filter((d) => d.doc !== body.doc);
-  await writeState(env, session, state);
-  return json({ removed: Boolean(doc) });
+  const docs = await readDocs(env, session);
+  const left = docs.filter((d) => d.doc !== body.doc);
+  await env.STATE.delete(`doc:${session}:${String(body.doc).slice(0, 12)}`);
+  if (left.length) await env.STATE.put(`up:${session}`, JSON.stringify(left), { expirationTtl: TTL });
+  else await env.STATE.delete(`up:${session}`);
+  return json({ removed: left.length < docs.length });
 }
 
 async function listUploads(url, env) {
   const session = validSession(url.searchParams.get("session"));
   if (!session) return json({ docs: [] });
-  const state = await readState(env, session);
-  return json({ docs: state.docs.map(({ doc, name, pages }) => ({ doc, name, pages })) });
-}
-
-// hourly: delete uploads older than UPLOAD_HOURS
-async function cleanUploads(env) {
-  const cutoff = Date.now() - UPLOAD_HOURS * 3600 * 1000;
-  const { keys } = await env.STATE.list({ prefix: "up:" });
-  for (const k of keys) {
-    if ((k.metadata?.created || 0) > cutoff) continue;
-    const state = JSON.parse((await env.STATE.get(k.name)) || '{"docs":[]}');
-    const ids = state.docs.flatMap((d) => d.ids);
-    for (let i = 0; i < ids.length; i += 500) await env.VEC.deleteByIds(ids.slice(i, i + 500));
-    await env.STATE.delete(k.name);
-  }
+  return json({ docs: (await readDocs(env, session)).map(({ doc, name, pages }) => ({ doc, name, pages })) });
 }
 
 async function serveFile(request, env, ctx, path) {
@@ -194,7 +214,7 @@ async function serveFile(request, env, ctx, path) {
   if (!res) {
     const upstream = await fetch(`${WEB}${ref}/web/${file}`, { cf: { cacheTtl: 300 } });
     if (!upstream.ok) return new Response("Not found", { status: 404 });
-    res = new Response(upstream.body, { headers: { "content-type": type, "cache-control": "public, max-age=300" } });
+    res = new Response(upstream.body, { headers: { "content-type": type, "cache-control": "no-cache" } });
     ctx.waitUntil(cache.put(key, res.clone()));
   }
   return res;
@@ -215,9 +235,5 @@ export default {
       console.error(e);
       return json({ error: "Something failed on the server. Try again in a moment." }, 500);
     }
-  },
-
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(cleanUploads(env));
   },
 };

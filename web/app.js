@@ -49,14 +49,28 @@ function sourceTitle(s) {
 
 // --- rendering an answer -------------------------------------------------
 
-function inline(text, turnId) {
+// sources arrive in search order; show the cited ones as 1, 2, 3 in the order the answer uses them
+function numbering(text, sources) {
+  const order = [];
+  for (const m of text.matchAll(/\[(\d{1,2})\]/g)) {
+    const n = Number(m[1]);
+    if (sources[n - 1] && !order.includes(n)) order.push(n);
+  }
+  return new Map(order.map((n, i) => [n, i + 1]));
+}
+
+function inline(text, turnId, nums) {
   return esc(text.replace(/\s*\[\s*\]/g, "").replace(/\s+(?=\[\d{1,2}\])/g, ""))
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[(\d{1,2})\]/g, (_, n) => `<button type="button" class="cite" data-turn="${turnId}" data-n="${n}" aria-label="Source ${n}">${n}</button>`);
+    .replace(/\[(\d{1,2})\]/g, (all, n) => {
+      const shown = nums.get(Number(n));
+      return shown ? `<button type="button" class="cite" data-turn="${turnId}" data-n="${shown}" aria-label="Source ${shown}">${shown}</button>` : "";
+    });
 }
 
 function renderAnswer(el, text, sources, turnId, streaming) {
   const blocks = text.trim().split(/\n\s*\n/).filter(Boolean);
+  const nums = numbering(text, sources);
   let previous = [];
   el.innerHTML = blocks.map((block, i) => {
     const cited = [...new Set([...block.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))]
@@ -65,16 +79,16 @@ function renderAnswer(el, text, sources, turnId, streaming) {
     previous = cited;
     const notes = fresh.map((n) => {
       const l = label(sources[n - 1]);
-      return `<button type="button" data-turn="${turnId}" data-n="${n}"><b>${esc(l.top)}</b>${esc(l.bottom)}</button>`;
+      return `<button type="button" data-turn="${turnId}" data-n="${nums.get(n)}"><b>${esc(l.top)}</b>${esc(l.bottom)}</button>`;
     }).join("");
     const lines = block.split("\n");
     const listy = lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l));
     let body;
     if (listy) {
       const tag = /^\s*\d/.test(lines[0]) ? "ol" : "ul";
-      body = `<${tag}>${lines.map((l) => `<li>${inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""), turnId)}</li>`).join("")}</${tag}>`;
+      body = `<${tag}>${lines.map((l) => `<li>${inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""), turnId, nums)}</li>`).join("")}</${tag}>`;
     } else {
-      body = `<p>${inline(lines.join(" "), turnId)}</p>`;
+      body = `<p>${inline(lines.join(" "), turnId, nums)}</p>`;
     }
     const caret = streaming && i === blocks.length - 1 ? '<span class="caret" aria-hidden="true"></span>' : "";
     return `<div class="para${isUrdu(block) ? " ur" : ""}"><div class="note">${notes}</div><div class="body" dir="auto">${body.replace(/(<\/(p|li)>)(?!.*<\/(p|li)>)/s, `${caret}$1`)}</div></div>`;
@@ -82,13 +96,13 @@ function renderAnswer(el, text, sources, turnId, streaming) {
 }
 
 function renderSources(el, text, sources, turnId) {
-  const cited = [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))].filter((n) => sources[n - 1]).sort((a, b) => a - b);
-  const shown = cited.length ? cited : sources.slice(0, 3).map((_, i) => i + 1);
+  const nums = numbering(text, sources);
+  const shown = nums.size ? [...nums.keys()] : sources.slice(0, 3).map((_, i) => i + 1);
   if (!shown.length) return;
-  el.innerHTML = `<h2>${cited.length ? "Sources" : "Related sections"}</h2>` + shown.map((n) => {
+  el.innerHTML = `<h2>${nums.size ? "Sources" : "Related sections"}</h2>` + shown.map((n, i) => {
     const s = sources[n - 1];
     const link = s.kind === "law" && s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Read the full law on Pakistan Code</a>` : "";
-    return `<details class="src" id="src-${turnId}-${n}"><summary><span class="n">${n}</span><span class="t">${sourceTitle(s)}</span></summary><div class="law" dir="auto">${esc(lawText(s.text))}</div>${link}</details>`;
+    return `<details class="src" id="src-${turnId}-${i + 1}"><summary><span class="n">${i + 1}</span><span class="t">${sourceTitle(s)}</span></summary><div class="law" dir="auto">${esc(lawText(s.text))}</div>${link}</details>`;
   }).join("");
 }
 
@@ -212,6 +226,7 @@ function updateSend() {
 function grow() {
   input.style.height = "auto";
   input.style.height = `${input.scrollHeight}px`;
+  input.style.overflowY = input.scrollHeight > input.clientHeight + 2 ? "auto" : "hidden";
 }
 
 input.addEventListener("input", () => { grow(); updateSend(); });

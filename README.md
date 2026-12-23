@@ -10,23 +10,27 @@ It is a retrieval-augmented generation (RAG) app that runs entirely on Cloudflar
 ## How it works
 
 ```
-question (English or Urdu)
+question (English, Urdu or Roman Urdu)
+   │
+   ├─► Llama 3.3 70B rewrites it as a short English legal search query
    │
    ▼
-embed with bge-m3 (multilingual)  ──►  Vectorize: top law chunks (+ your PDF's chunks)
+embed query + original with bge-m3  ──►  Vectorize: top law sections
+                                    ──►  KV: top chunks of your PDF (if added)
    │                                           │
-   └──────────────►  Llama 3.1 8B  ◄───────────┘
-                     answers only from the retrieved text,
-                     cites act + section, says "not found" otherwise
+   └──────────────►  Llama 3.3 70B  ◄──────────┘
+                     answers only from those sources, streamed,
+                     cites them as [1] [2], says "not found" otherwise
 ```
 
 | Part | Tool |
 |---|---|
 | Embeddings | Workers AI `@cf/baai/bge-m3` (1024-dim, English + Urdu) |
 | Vector store | Cloudflare Vectorize (cosine) |
-| LLM | Workers AI `@cf/meta/llama-3.1-8b-instruct` |
+| LLM | Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (query rewriting and answers) |
 | API + chat page | One Cloudflare Worker |
-| PDF upload | Text read in the browser with pdf.js, stored in a private per-visitor namespace, deleted after 24 hours |
+| PDF upload | Text read in the browser with pdf.js, embedded with bge-m3 and kept in Workers KV for that visitor only; searched in the Worker by cosine similarity; deleted by KV after 24 hours |
+| Web page | `web/`, served by the same Worker; mobile-first, English and Urdu (Nastaliq, right to left) |
 
 ## Documents (version 1)
 
@@ -79,8 +83,25 @@ First retrieval checks (top result):
 | کیا مجھے مفت تعلیم کا حق ہے؟ (Urdu: do I have a right to free education?) | Constitution Art. 25A, Right to education |
 | Kya shohar bina batae doosri shaadi kar sakta hai? (Roman Urdu: second marriage without telling) | misses (Penal Code hurt sections) |
 
-Roman Urdu is the weak spot, so the API will first rewrite each question into a short English search
-query with the LLM before searching.
+Roman Urdu is the weak spot, so the API first rewrites each question into a short English search
+query with the LLM, then searches with both the rewritten query and the original question.
+
+## The app
+
+Live at **https://qanoonbot.ahsan-28122004.workers.dev**. It works on phones and can be added to the home screen.
+
+- Each answer is laid out like a statute book: the section a paragraph relies on sits in the margin
+  (for example *s. 379, Penal Code*), and tapping it opens the exact law text with a link to Pakistan Code.
+- Questions can be in English, Urdu or Roman Urdu, and the answer comes back in the same language.
+- Add a PDF (an agreement, a contract, a notice) with the paperclip, or try the sample tenancy agreement,
+  and ask about it alone or together with the laws.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/ask` | rewrite, search, and stream the answer (server-sent events: `sources`, then text) |
+| `POST /api/upload` | add a PDF's text chunks for one visitor (up to 3 PDFs, 150 chunks each) |
+| `DELETE /api/upload` | remove a PDF |
+| `GET /api/uploads` | list a visitor's PDFs |
 
 ## Results
 
