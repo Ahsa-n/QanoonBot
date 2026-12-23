@@ -1,0 +1,12 @@
+{
+  "name": "QanoonBot",
+  "short_name": "QanoonBot",
+  "description": "Ask about Pakistani law in English or Urdu.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1F3EE",
+  "theme_color": "#F1F3EE",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

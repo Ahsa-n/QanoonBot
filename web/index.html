@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>QanoonBot: ask about Pakistani law</title>
+  <meta name="description" content="Ask about Pakistani law in English or Urdu and get answers that show the section they come from.">
+  <meta name="theme-color" content="#F1F3EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141B18" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="mark" href="/" aria-label="QanoonBot home">QanoonBot</a>
+    <button class="quiet" id="newChat" type="button" hidden>New question</button>
+  </header>
+
+  <main id="main">
+    <section class="intro" id="intro">
+      <h1>Ask about Pakistani law.</h1>
+      <p class="lede">Answers come from the Constitution, the Penal Code and 11 other federal laws, and show the section each point is based on. Ask in English or Urdu.</p>
+      <ul class="examples" aria-label="Example questions">
+        <li><button type="button">What is the punishment for theft?</button></li>
+        <li><button type="button">Can my employer hold back my salary?</button></li>
+        <li><button type="button">Kya shohar pehli biwi ki ijazat ke baghair doosri shaadi kar sakta hai?</button></li>
+        <li><button type="button" class="ur" lang="ur" dir="rtl">کیا مجھے مفت تعلیم کا حق ہے؟</button></li>
+        <li><button type="button">Someone is posting fake things about me online. What can I do?</button></li>
+      </ul>
+      <p class="fine">General information, not legal advice. Check the section, and talk to a lawyer about your own case.</p>
+    </section>
+
+    <div class="thread" id="thread" aria-live="polite"></div>
+  </main>
+
+  <footer class="dock">
+    <div class="docs" id="docs" hidden>
+      <div class="files" id="files"></div>
+      <div class="scope" role="radiogroup" aria-label="Search in">
+        <button type="button" role="radio" data-scope="both" aria-checked="true">Laws and my PDF</button>
+        <button type="button" role="radio" data-scope="doc" aria-checked="false">Only my PDF</button>
+        <button type="button" role="radio" data-scope="laws" aria-checked="false">Only laws</button>
+      </div>
+    </div>
+    <form class="ask" id="ask" autocomplete="off">
+      <label class="attach" title="Add a PDF">
+        <input type="file" id="pdf" accept="application/pdf">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5 8.4 14.6a2 2 0 0 0 2.8 2.8l8.1-8.1a4 4 0 0 0-5.6-5.6L5.5 11.9a6 6 0 0 0 8.5 8.5l6.2-6.2"/></svg>
+        <span class="sr">Add a PDF</span>
+      </label>
+      <textarea id="q" rows="1" placeholder="Ask a question" aria-label="Your question" dir="auto" maxlength="600"></textarea>
+      <button class="send" id="send" type="submit" aria-label="Ask">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+      </button>
+    </form>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
