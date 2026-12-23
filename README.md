@@ -30,16 +30,27 @@ embed with bge-m3 (multilingual)  ──►  Vectorize: top law chunks (+ your P
 
 ## Documents (version 1)
 
-Federal laws and Sindh laws on everyday topics:
+13 federal laws on everyday questions, taken from the official Pakistan Code (pakistancode.gov.pk)
+through the [ipfs_pakistan_laws](https://huggingface.co/datasets/endomorphosis/ipfs_pakistan_laws) snapshot of October 2026:
 
-- Constitution of Pakistan 1973, with a focus on fundamental rights
-- Prevention of Electronic Crimes Act 2016
-- Protection against Harassment of Women at the Workplace Act 2010
-- Right of Access to Information Act 2017
-- Sindh Consumer Protection Act 2014
-- Sindh labour laws: terms of employment and minimum wages
+| Law | Topic |
+|---|---|
+| Constitution of Pakistan 1973 | rights, government, courts |
+| Pakistan Penal Code 1860 | crimes and punishments |
+| Prevention of Electronic Crimes Act 2016 (PECA) | cybercrime, harassment online |
+| Contract Act 1872 | agreements, breach, guarantees |
+| Payment of Wages Act 1936, Minimum Wages Ordinance 1961, Standing Orders Ordinance 1968 | wages, notice, dismissal |
+| Protection against Harassment of Women at the Workplace Act 2010 | workplace harassment |
+| Muslim Family Laws Ordinance 1961, Dowry and Bridal Gifts Act 1976, Child Marriage Restraint Act 1929 | marriage, divorce, dowry |
+| Right of Access to Information Act 2017 | getting information from public bodies |
+| Islamabad Consumers Protection Act 1995 | consumer complaints |
 
-Each chunk keeps its act, chapter and section number, so answers can cite them.
+`scripts/build_chunks.py` splits each law at its own section headings (96% of the sections in the laws'
+contents lists are found), removes page numbers and amendment footnotes, and splits long sections into
+overlapping windows of 380 words. Each chunk keeps its law, section number, title and source link:
+1,446 chunks in `data/chunks.jsonl`.
+
+Provincial laws (Sindh, Punjab) are not in this snapshot and are planned for a later version.
 
 ## Plan
 
