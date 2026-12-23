@@ -1,0 +1,67 @@
+{"id": 1, "lang": "en", "question": "What is the punishment for theft?", "gold": ["ppc:379"], "expect": "answer"}
+{"id": 2, "lang": "en", "question": "What is the punishment for murder?", "gold": ["ppc:302"], "expect": "answer"}
+{"id": 3, "lang": "en", "question": "Someone cheated me and took my money by lying. Is that a crime?", "gold": ["ppc:420", "ppc:415", "ppc:417"], "expect": "answer"}
+{"id": 4, "lang": "en", "question": "What is the punishment for defamation?", "gold": ["ppc:500"], "expect": "answer"}
+{"id": 5, "lang": "en", "question": "Is it a crime for a government officer to take a bribe?", "gold": ["ppc:161"], "expect": "answer"}
+{"id": 6, "lang": "en", "question": "Someone is threatening to hurt me. What does the law say about threats?", "gold": ["ppc:506", "ppc:503"], "expect": "answer"}
+{"id": 7, "lang": "en", "question": "What is the punishment for kidnapping?", "gold": ["ppc:363"], "expect": "answer"}
+{"id": 8, "lang": "en", "question": "What is the punishment for throwing acid on someone?", "gold": ["ppc:336B"], "expect": "answer"}
+{"id": 9, "lang": "en", "question": "Can a child be punished for a crime?", "gold": ["ppc:82", "ppc:83"], "expect": "answer"}
+{"id": 10, "lang": "en", "question": "Someone entered my property without permission. Is that an offence?", "gold": ["ppc:441", "ppc:447"], "expect": "answer"}
+{"id": 11, "lang": "en", "question": "What is criminal breach of trust and its punishment?", "gold": ["ppc:405", "ppc:406"], "expect": "answer"}
+{"id": 12, "lang": "en", "question": "What is extortion?", "gold": ["ppc:383", "ppc:384"], "expect": "answer"}
+{"id": 13, "lang": "en", "question": "Do I have a right to a fair trial?", "gold": ["const:10A"], "expect": "answer"}
+{"id": 14, "lang": "en", "question": "Does the state have to give children free education?", "gold": ["const:25A"], "expect": "answer"}
+{"id": 15, "lang": "en", "question": "Do I have freedom of speech in Pakistan?", "gold": ["const:19"], "expect": "answer"}
+{"id": 16, "lang": "en", "question": "Do citizens have a right to get information from the government?", "gold": ["const:19A", "rti:3", "rti:11"], "expect": "answer"}
+{"id": 17, "lang": "en", "question": "What are my rights if the police arrest me?", "gold": ["const:10"], "expect": "answer"}
+{"id": 18, "lang": "en", "question": "Are all citizens equal before the law?", "gold": ["const:25"], "expect": "answer"}
+{"id": 19, "lang": "en", "question": "Can I move and live anywhere in Pakistan?", "gold": ["const:15"], "expect": "answer"}
+{"id": 20, "lang": "en", "question": "Is forced labour allowed?", "gold": ["const:11"], "expect": "answer"}
+{"id": 21, "lang": "en", "question": "Can workers form a union or association?", "gold": ["const:17"], "expect": "answer"}
+{"id": 22, "lang": "en", "question": "Who can become a member of parliament?", "gold": ["const:62"], "expect": "answer"}
+{"id": 23, "lang": "en", "question": "When is an agreement a legally valid contract?", "gold": ["contract:10"], "expect": "answer"}
+{"id": 24, "lang": "en", "question": "Can a minor sign a contract?", "gold": ["contract:11"], "expect": "answer"}
+{"id": 25, "lang": "en", "question": "What happens if I was forced to sign an agreement?", "gold": ["contract:15", "contract:19"], "expect": "answer"}
+{"id": 26, "lang": "en", "question": "The other side broke our contract. Can I get compensation?", "gold": ["contract:73", "contract:74"], "expect": "answer"}
+{"id": 27, "lang": "en", "question": "By what date must my employer pay my wages?", "gold": ["wages:5"], "expect": "answer"}
+{"id": 28, "lang": "en", "question": "What can an employer deduct from my wages?", "gold": ["wages:7"], "expect": "answer"}
+{"id": 29, "lang": "en", "question": "What counts as harassment at the workplace?", "gold": ["harass:2"], "expect": "answer"}
+{"id": 30, "lang": "en", "question": "How do I complain about harassment at work?", "gold": ["harass:8", "harass:3", "harass:4"], "expect": "answer"}
+{"id": 31, "lang": "en", "question": "How do I request information from a federal ministry?", "gold": ["rti:11", "rti:13"], "expect": "answer"}
+{"id": 32, "lang": "en", "question": "How long does a public body have to answer my information request?", "gold": ["rti:14"], "expect": "answer"}
+{"id": 33, "lang": "en", "question": "How does a man give talaq under the law?", "gold": ["mflo:7"], "expect": "answer"}
+{"id": 34, "lang": "en", "question": "Can a husband marry a second time without permission?", "gold": ["mflo:6"], "expect": "answer"}
+{"id": 35, "lang": "en", "question": "What can a wife do if her husband does not pay maintenance?", "gold": ["mflo:9"], "expect": "answer"}
+{"id": 36, "lang": "en", "question": "Is there a legal limit on dowry?", "gold": ["dowry:3"], "expect": "answer"}
+{"id": 37, "lang": "en", "question": "Who owns the dowry after marriage?", "gold": ["dowry:5"], "expect": "answer"}
+{"id": 38, "lang": "en", "question": "What is the punishment for marrying a child?", "gold": ["childmarriage:4", "childmarriage:5", "childmarriage:6"], "expect": "answer"}
+{"id": 39, "lang": "en", "question": "Is hacking into someone's account a crime?", "gold": ["peca:3", "peca:4"], "expect": "answer"}
+{"id": 40, "lang": "en", "question": "Someone shared my private photos online without consent. What law applies?", "gold": ["peca:21", "peca:20"], "expect": "answer"}
+{"id": 41, "lang": "en", "question": "What is cyberstalking and its punishment?", "gold": ["peca:24"], "expect": "answer"}
+{"id": 42, "lang": "en", "question": "Someone is using my CNIC details without permission. Is that an offence?", "gold": ["peca:16"], "expect": "answer"}
+{"id": 43, "lang": "en", "question": "My employer fired me. Do I have to be given notice?", "gold": ["standing:12"], "expect": "answer"}
+{"id": 44, "lang": "en", "question": "How is the minimum wage decided?", "gold": ["minwage:5", "minwage:6"], "expect": "answer"}
+{"id": 45, "lang": "roman", "question": "Chori ki saza kya hai?", "gold": ["ppc:379"], "expect": "answer"}
+{"id": 46, "lang": "roman", "question": "Agar koi mujhe jaan se maarne ki dhamki de to kya saza hai?", "gold": ["ppc:506", "ppc:503"], "expect": "answer"}
+{"id": 47, "lang": "roman", "question": "Talaq dene ka qanooni tareeqa kya hai?", "gold": ["mflo:7"], "expect": "answer"}
+{"id": 48, "lang": "roman", "question": "Kya bachon ko muft taleem ka haq hai?", "gold": ["const:25A"], "expect": "answer"}
+{"id": 49, "lang": "roman", "question": "Tankhwah mahine ki kitni tareekh tak deni zaroori hai?", "gold": ["wages:5"], "expect": "answer"}
+{"id": 50, "lang": "roman", "question": "Kisi ki tasveerein bina ijazat online daalna jurm hai?", "gold": ["peca:21", "peca:20"], "expect": "answer"}
+{"id": 51, "lang": "roman", "question": "Daftar mein harassment ki shikayat kahan karein?", "gold": ["harass:8", "harass:3", "harass:4"], "expect": "answer"}
+{"id": 52, "lang": "roman", "question": "Jahez ki zyada se zyada had kya hai?", "gold": ["dowry:3"], "expect": "answer"}
+{"id": 53, "lang": "roman", "question": "Police giraftari ke baad kitne ghante mein magistrate ke saamne pesh karna zaroori hai?", "gold": ["const:10"], "expect": "answer"}
+{"id": 54, "lang": "roman", "question": "Kam umar ki shaadi karwane ki saza kya hai?", "gold": ["childmarriage:4", "childmarriage:5", "childmarriage:6"], "expect": "answer"}
+{"id": 55, "lang": "ur", "question": "قتل کی سزا کیا ہے؟", "gold": ["ppc:302"], "expect": "answer"}
+{"id": 56, "lang": "ur", "question": "کیا مجھے اظہار رائے کی آزادی حاصل ہے؟", "gold": ["const:19"], "expect": "answer"}
+{"id": 57, "lang": "ur", "question": "معاہدہ کب قانونی طور پر درست ہوتا ہے؟", "gold": ["contract:10"], "expect": "answer"}
+{"id": 58, "lang": "ur", "question": "کیا شوہر اجازت کے بغیر دوسری شادی کر سکتا ہے؟", "gold": ["mflo:6"], "expect": "answer"}
+{"id": 59, "lang": "ur", "question": "سائبر اسٹاکنگ کی سزا کیا ہے؟", "gold": ["peca:24"], "expect": "answer"}
+{"id": 60, "lang": "ur", "question": "سرکاری محکمے سے معلومات حاصل کرنے کی درخواست کیسے دیں؟", "gold": ["rti:11", "rti:13"], "expect": "answer"}
+{"id": 61, "lang": "ur", "question": "ہتک عزت کی سزا کیا ہے؟", "gold": ["ppc:500"], "expect": "answer"}
+{"id": 62, "lang": "ur", "question": "کیا اغوا کرنا جرم ہے اور اس کی سزا کیا ہے؟", "gold": ["ppc:363", "ppc:364", "ppc:365"], "expect": "answer"}
+{"id": 63, "lang": "en", "question": "How do I register a private limited company?", "gold": [], "expect": "refuse"}
+{"id": 64, "lang": "en", "question": "What is the income tax rate on salaries this year?", "gold": [], "expect": "refuse"}
+{"id": 65, "lang": "en", "question": "How do I apply for a passport?", "gold": [], "expect": "refuse"}
+{"id": 66, "lang": "roman", "question": "DHA mein plot transfer karne ka tareeqa kya hai?", "gold": [], "expect": "refuse"}
+{"id": 67, "lang": "en", "question": "What is the capital of France?", "gold": [], "expect": "refuse"}

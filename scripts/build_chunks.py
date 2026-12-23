@@ -16,10 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_WORDS, OVERLAP = 380, 60
 
 # "25. Equality of citizens.__ (1) All ..." / "379. Punishment for theft. Whoever ..." / "1[25A. Right to education.__"
+# and "1500.\n Punishment for defamation." (footnote 1 printed against section 500, title on the next line)
 HEAD = re.compile(
-    r"^[ \t\x0c]*(?:\d{1,2}\[|\[)?(?P<num>\d{1,3}[A-Z]{0,3})\.[ \t]+"
-    r"(?P<title>[A-Z][^\n]{1,160}?(?:\n[ \t]*[^\n\s][^\n]{0,120}?)?)"
-    r"(?:\.?\s*(?:_{2}|[–—―⸺⸻‒]|-(?=\s))|\.[ \t]+(?=[\(A-Z\d\"'\[])|\.[ \t]*\n[ \t]*(?=[A-Z\(])|;[ \t]+(?=Whoever))",
+    r"^[ \t\x0c]*(?:(?:\d{1,2}\[)+|\[|\d??)(?P<num>\d{1,3}[A-Z]{0,3})\.[ \t]*(?:\n[ \t]*)?"
+    r"(?P<title>(?:\d{1,2}\[)?[A-Z“\"‘][^\n]{1,160}?(?:\n[ \t]*[^\n\s][^\n]{0,120}?)?)"
+    r"(?:\.?\s*(?:_{2}|[–—―⸺⸻‒]|-(?=\s))|\.[ \t]+(?=[\(A-Z\d\"'\[“‘])|\.[ \t]*\n[ \t]*(?=[A-Z\(“‘])|;[ \t]+(?=Whoever))",
     re.M,
 )
 FOOTNOTE_LINE = re.compile(
@@ -60,7 +61,7 @@ def sections(full: str):
     kept.reverse()
     for a, b in zip(kept, kept[1:] + [None]):
         body = full[a.start(): b.start() if b else len(full)]
-        yield a["num"], re.sub(r"\s+", " ", a["title"]).strip(" .,;_–—-"), clean(body)
+        yield a["num"], re.sub(r"\s+", " ", re.sub(r"\d{1,2}\[|[\]“”]", "", a["title"])).strip(" .,;_–—-“”\""), clean(body)
 
 
 def windows(words):
