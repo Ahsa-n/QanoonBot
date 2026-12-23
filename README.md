@@ -64,6 +64,24 @@ Provincial laws (Sindh, Punjab) are not in this snapshot and are planned for a l
    - refusal rate on out-of-scope questions
 5. **Publish.** A results table here, the live link, then the resume.
 
+## Index
+
+All 1,446 chunks are embedded with bge-m3 and stored in the Vectorize index `qanoonbot` with their law,
+section, title, text and source link as metadata. `worker/src/index.js` did the indexing: a cron run
+fetched one part of `data/parts/` (100 chunks), embedded it in batches of 50 and upserted it.
+
+First retrieval checks (top result):
+
+| Question | Top match |
+|---|---|
+| What is the punishment for theft? | Penal Code s. 379, Punishment for theft |
+| Someone posted fake things about me online, what law applies? | PECA s. 26 Spoofing, s. 20 Offences against dignity, s. 24A Cyberbullying |
+| کیا مجھے مفت تعلیم کا حق ہے؟ (Urdu: do I have a right to free education?) | Constitution Art. 25A, Right to education |
+| Kya shohar bina batae doosri shaadi kar sakta hai? (Roman Urdu: second marriage without telling) | misses (Penal Code hurt sections) |
+
+Roman Urdu is the weak spot, so the API will first rewrite each question into a short English search
+query with the LLM before searching.
+
 ## Results
 
 To be filled in after step 4.

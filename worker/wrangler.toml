@@ -13,5 +13,4 @@ index_name = "qanoonbot"
 binding = "STATE"
 id = "3fb14e94c4ed4ceaa237253daee393a4"
 
-[triggers]
-crons = ["* * * * *"]
+# indexing ran on a cron trigger: crons = ["* * * * *"] (removed after it finished)
