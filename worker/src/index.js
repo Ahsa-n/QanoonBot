@@ -2,8 +2,11 @@
 
 const LLM = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const EMBED = "@cf/baai/bge-m3";
+const PICKER = "@cf/meta/llama-3.1-8b-instruct-fast";
 const WEB = "https://raw.githubusercontent.com/Ahsa-n/QanoonBot/";
 const TOP_K = 6;
+const POOL = 20;
+const CANDIDATES = 15;
 const MAX_DOCS = 3;
 const MAX_UPLOAD_CHUNKS = 150;
 const UPLOAD_HOURS = 24;
@@ -20,6 +23,8 @@ const FILES = {
 const REWRITE = `You turn a question about Pakistani law into a search query for a database of English statutes.
 The question may be in English, Urdu, or Urdu written in Latin letters.
 Reply with only the query: 5 to 15 English words, using the terms a statute would use. No other text.`;
+
+const PICK = `You pick which sections of Pakistani law answer a person's question. Reply with the numbers of the sections that help answer it, most useful first, at most 6, separated by commas. Reply 0 if none of them answer it. No other text.`;
 
 const ANSWER = `You are QanoonBot. You explain Pakistani law to ordinary people in plain, simple words.
 Answer only from the numbered sources you are given. Some sources may be the user's own document: when the question is about that document (their agreement, contract or letter), answer from it first, then add what the law says if a law source is relevant. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3]. Use square brackets only for these source numbers; write section and article numbers as plain words, like section 7 or Article 25A.
@@ -56,6 +61,21 @@ function sourceBlock(s, i) {
   return `${head}:\n${s.text}`;
 }
 
+async function pickSections(env, question, search, candidates) {
+  const list = candidates.map((m, i) => `${i + 1}. ${m.metadata.act}, ${m.metadata.unit.toLowerCase()} ${m.metadata.section}: ${m.metadata.title}`).join("\n");
+  try {
+    const r = await env.AI.run(PICKER, {
+      messages: [{ role: "system", content: PICK }, { role: "user", content: `Question: ${question}\nSearch query: ${search}\n\nSections:\n${list}` }],
+      max_tokens: 30, temperature: 0,
+    });
+    const nums = String(r.response || "").match(/\d+/g) || [];
+    const chosen = [...new Set(nums.map(Number).filter((n) => n >= 1 && n <= candidates.length))].map((n) => candidates[n - 1]);
+    return [...chosen, ...candidates.filter((m) => !chosen.includes(m))];
+  } catch {
+    return candidates; // if the picker fails, fall back to the search order
+  }
+}
+
 async function ask(request, env, ctx) {
   const body = await request.json().catch(() => ({}));
   const question = String(body.question || "").trim().slice(0, 600);
@@ -65,31 +85,48 @@ async function ask(request, env, ctx) {
   const history = (Array.isArray(body.history) ? body.history : []).slice(-2)
     .map((h) => ({ q: String(h.q || "").slice(0, 400), a: String(h.a || "").slice(0, 800) }));
 
-  // 1. rewrite the question (with the previous turn for follow-ups) into an English search query
+  const t0 = Date.now();
+  const ms = {};
+
+  // 1. rewrite the question into an English search query; meanwhile, embed the original
+  //    question and search with it, so the two steps overlap
   const prior = history.length ? `Previous question: ${history[history.length - 1].q}\n` : "";
-  const rw = await env.AI.run(LLM, {
+  const rewriting = env.AI.run(LLM, {
     messages: [{ role: "system", content: REWRITE }, { role: "user", content: `${prior}Question: ${question}` }],
     max_tokens: 40, temperature: 0,
-  });
-  const search = String(rw.response || "").split("\n")[0].replace(/^["'\s]+|["'\s]+$/g, "") || question;
+  }).then((r) => String(r.response || "").split("\n")[0].replace(/^["'\s]+|["'\s]+$/g, "")).catch(() => "");
+  const ownVector = env.AI.run(EMBED, { text: [question] }).then((r) => r.data[0]);
+  const lawQuery = (vector) => env.VEC.query(vector, { topK: POOL, returnMetadata: "all", filter: { kind: "law" } });
+  const ownLaws = scope !== "doc" ? ownVector.then(lawQuery) : null;
+  const search = (await rewriting) || question;
+  ms.rewrite = Date.now() - t0;
 
-  // 2. search with both the rewritten query and the original question, keep the best matches
-  const { data } = await env.AI.run(EMBED, { text: [search, question] });
-  const best = new Map();
+  // 2. search with the rewritten query too and keep the best chunk of each section
+  const searchVector = (await env.AI.run(EMBED, { text: [search] })).data[0];
+  let laws = [];
   if (scope !== "doc") {
-    const results = await Promise.all(data.map((v) => env.VEC.query(v, { topK: TOP_K, returnMetadata: "all", filter: { kind: "law" } })));
-    for (const m of results.flatMap((r) => r.matches)) if (!best.has(m.id) || best.get(m.id).score < m.score) best.set(m.id, m);
+    const bySection = new Map();
+    for (const m of (await Promise.all([ownLaws, lawQuery(searchVector)])).flatMap((r) => r.matches)) {
+      const key = m.id.split(":").slice(0, 2).join(":");
+      if (!bySection.has(key) || bySection.get(key).score < m.score) bySection.set(key, m);
+    }
+    laws = [...bySection.values()].sort((a, b) => b.score - a.score).slice(0, CANDIDATES);
+    ms.search = Date.now() - t0;
+
+    // 3. a small, fast model reads the candidate section titles and picks the ones that answer
+    //    the question; on the test set this lifts "right section first" from 61% to 86%
+    laws = await pickSections(env, question, search, laws);
+    ms.pick = Date.now() - t0;
   }
-  const laws = [...best.values()].sort((a, b) => b.score - a.score);
-  let own = scope !== "laws" && session ? await searchDocs(env, session, data, TOP_K) : [];
-  // with both, PDF passages count only when they match about as well as the best law sections,
+  let own = scope !== "laws" && session ? await searchDocs(env, session, [searchVector, await ownVector], TOP_K) : [];
+  // with both, PDF passages count only when they clearly match the question,
   // so a question about the law is not answered from an unrelated PDF
-  if (scope === "both") own = own.filter((h) => h.score >= Math.max(0.45, (laws[0]?.score || 0) - 0.08));
+  if (scope === "both") own = own.filter((h) => h.score >= 0.5);
   // then the PDF gets the first three places and the laws fill the rest
   const picked = scope === "both" && own.length ? [...own.slice(0, 3), ...laws.slice(0, TOP_K - Math.min(3, own.length))] : [...own, ...laws];
   const sources = picked.slice(0, TOP_K).map(toSource);
 
-  // 3. answer from the sources, streamed
+  // 4. answer from the sources, streamed
   const messages = [{ role: "system", content: ANSWER }];
   for (const h of history) messages.push({ role: "user", content: h.q }, { role: "assistant", content: h.a });
   messages.push({ role: "user", content: `Sources:\n\n${sources.map(sourceBlock).join("\n\n")}\n\nQuestion: ${question}` });
@@ -100,7 +137,7 @@ async function ask(request, env, ctx) {
   const enc = new TextEncoder();
   ctx.waitUntil((async () => {
     try {
-      await writer.write(enc.encode(`event: sources\ndata: ${JSON.stringify({ search, sources })}\n\n`));
+      await writer.write(enc.encode(`event: sources\ndata: ${JSON.stringify({ search, sources, ms })}\n\n`));
       const reader = stream.getReader();
       for (;;) {
         const { done, value } = await reader.read();

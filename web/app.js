@@ -191,6 +191,7 @@ async function askQuestion(question) {
         const obj = JSON.parse(data);
         if (event === "sources") {
           sources = obj.sources || [];
+          if (obj.ms) console.info("QanoonBot timings (ms since request)", obj.ms, "search query:", obj.search);
           status.textContent = sources.length ? `Reading ${sources.length} sections` : "Writing the answer";
         } else if (event === "error") {
           throw new Error("The answer stopped partway.");
