@@ -147,6 +147,7 @@ main { flex: 1; width: 100%; max-width: calc(var(--measure) + var(--margin) + 40
 @keyframes flash { from { background: var(--seal-soft); } to { background: transparent; } }
 
 .error { padding-left: var(--margin); color: var(--error); }
+.debug { margin: 8px 0 0 var(--margin); font-size: 0.78rem; color: var(--pencil); }
 .error button { margin-left: 8px; }
 
 /* bottom dock */

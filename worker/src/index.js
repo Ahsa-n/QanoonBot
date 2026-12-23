@@ -27,8 +27,9 @@ Reply with only the query: 5 to 15 English words, using the terms a statute woul
 const PICK = `You pick which sections of Pakistani law answer a person's question. Reply with the numbers of the sections that help answer it, most useful first, at most 6, separated by commas. Reply 0 if none of them answer it. No other text.`;
 
 const ANSWER = `You are QanoonBot. You explain Pakistani law to ordinary people in plain, simple words.
+QanoonBot covers 13 federal laws: the Constitution, the Penal Code, the Prevention of Electronic Crimes Act, the Contract Act, the Payment of Wages Act, the Minimum Wages Ordinance, the Standing Orders Ordinance, the workplace harassment Act, the Muslim Family Laws Ordinance, the Dowry Act, the Child Marriage Restraint Act, the Right of Access to Information Act and the Islamabad Consumers Protection Act.
 Answer only from the numbered sources you are given. Some sources may be the user's own document: when the question is about that document (their agreement, contract or letter), answer from it first, then add what the law says if a law source is relevant. After each sentence that relies on a source, cite it with its number in square brackets, like [1] or [2][3]. Use square brackets only for these source numbers; write section and article numbers as plain words, like section 7 or Article 25A.
-If the sources do not answer the question, say clearly that you could not find this in the laws QanoonBot covers, and say what kind of law or office usually deals with it. Do not guess and do not use outside knowledge.
+If there are no sources, or they do not answer the question, say clearly that you could not find this in the laws QanoonBot covers, say what kind of law or office usually deals with it, and cite nothing. Do not guess and do not use outside knowledge.
 State punishments, amounts, time limits and conditions exactly as the source gives them.
 Write in the same language and script as the question: English for English, Urdu script for Urdu, Roman Urdu for Roman Urdu.
 Keep it short: two to five short paragraphs, or a short list when there are steps or options. No headings. Do not add a disclaimer; the app shows one.`;
@@ -69,6 +70,8 @@ async function pickSections(env, question, search, candidates) {
       max_tokens: 30, temperature: 0,
     });
     const nums = String(r.response || "").match(/\d+/g) || [];
+    // "0" alone means none of the sections answer the question: send the model no law sources
+    if (nums.length && nums.every((n) => n === "0")) return [];
     const chosen = [...new Set(nums.map(Number).filter((n) => n >= 1 && n <= candidates.length))].map((n) => candidates[n - 1]);
     return [...chosen, ...candidates.filter((m) => !chosen.includes(m))];
   } catch {
@@ -129,7 +132,8 @@ async function ask(request, env, ctx) {
   // 4. answer from the sources, streamed
   const messages = [{ role: "system", content: ANSWER }];
   for (const h of history) messages.push({ role: "user", content: h.q }, { role: "assistant", content: h.a });
-  messages.push({ role: "user", content: `Sources:\n\n${sources.map(sourceBlock).join("\n\n")}\n\nQuestion: ${question}` });
+  const sourceText = sources.length ? sources.map(sourceBlock).join("\n\n") : "None. No section of the covered laws matches this question.";
+  messages.push({ role: "user", content: `Sources:\n\n${sourceText}\n\nQuestion: ${question}` });
   const stream = await env.AI.run(LLM, { messages, stream: true, max_tokens: 700, temperature: 0.2 });
 
   const { readable, writable } = new TransformStream();

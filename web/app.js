@@ -26,6 +26,7 @@ const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) =
 const session = store.get("qb-session") || randomId();
 store.set("qb-session", session);
 
+const DEBUG = new URLSearchParams(location.search).has("debug");
 let history = [];
 let busy = false;
 let scope = "both";
@@ -154,6 +155,9 @@ async function askQuestion(question) {
   let sources = [];
   let text = "";
   let frame = 0;
+  const started = performance.now();
+  let timings = null;
+  let firstWord = 0;
   const paint = () => {
     frame = 0;
     const stick = nearBottom();
@@ -191,12 +195,12 @@ async function askQuestion(question) {
         const obj = JSON.parse(data);
         if (event === "sources") {
           sources = obj.sources || [];
-          if (obj.ms) console.info("QanoonBot timings (ms since request)", obj.ms, "search query:", obj.search);
+          timings = obj;
           status.textContent = sources.length ? `Reading ${sources.length} sections` : "Writing the answer";
         } else if (event === "error") {
           throw new Error("The answer stopped partway.");
         } else if (typeof obj.response === "string") {
-          if (!text) status.remove();
+          if (!text) { status.remove(); firstWord = performance.now() - started; }
           text += obj.response;
           if (!frame) frame = requestAnimationFrame(paint);
         }
@@ -207,6 +211,12 @@ async function askQuestion(question) {
     renderAnswer(answerEl, text, sources, turnId, false);
     renderSources($(".sources", turn), text, sources, turnId);
     history = [...history, { q: question, a: text }].slice(-2);
+    if (DEBUG && timings) {
+      const p = document.createElement("p");
+      p.className = "debug";
+      p.textContent = `rewrite ${timings.ms.rewrite} ms · search ${timings.ms.search ?? "-"} ms · pick ${timings.ms.pick ?? "-"} ms (server) · first word ${Math.round(firstWord)} ms · done ${Math.round(performance.now() - started)} ms (browser) · query: ${timings.search}`;
+      turn.append(p);
+    }
   } catch (e) {
     status.remove();
     const msg = e instanceof TypeError ? "Can't reach QanoonBot. Check your connection." : e.message;
